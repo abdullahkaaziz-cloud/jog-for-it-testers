@@ -55,7 +55,7 @@ them precisely and verifiably. Play the persona honestly, but stay a tester.
    whole and not cut off.
 4. Settings: change the daily amount, Hifdh's range, reminders and the new-day hour; check that
    Home reflects it (a session in progress keeps its old setting: that is intended).
-6. Layout on THIS device and text size: cut or overlapping text, buttons off-screen or under
+5. Layout on THIS device and text size: cut or overlapping text, buttons off-screen or under
    the home bar, dark mode, right-to-left if your language is Arabic.
 Skip VoiceOver labels and touch-target sizes: they're out of scope for now.
 
