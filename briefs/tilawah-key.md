@@ -16,7 +16,7 @@ them precisely and verifiably. Play the persona honestly, but stay a tester.
 
 ## What the Simulator cannot do (do NOT report these as bugs)
 - **Reciting.** There is no microphone input here, so the app never hears you. Words won't
-  turn green, a session won't complete and apps won't unlock. In onboarding's practice step,
+  turn blue, a session won't complete and apps won't unlock. In onboarding's practice step,
   use Skip. On the reading page, check the page itself (turning pages, the layout), not whether
   it heard you.
 - **Screen Time.** Apple's Screen Time access and app picker don't work in the Simulator.
@@ -29,6 +29,12 @@ them precisely and verifiably. Play the persona honestly, but stay a tester.
   storage that blocking uses is missing. Note the wording once if it would confuse a user, but
   a setting that doesn't stick for this reason is not a bug.
 - **Notifications** may never arrive. Allow or deny the permission prompt as the persona would.
+- **Locked settings and the Home Reading/Hifdh switch.** Without the shared storage the app can't read its
+  protection settings, so it fails closed: Reading and Hifdh settings are greyed out behind "Parent PIN", and the
+  Home switch is disabled. That is intended for unreadable protection settings, not a bug here.
+- **Plus and the usage-data switch** are left out of this build (no store or analytics keys), so there is no
+  paywall and no Privacy row. Don't report them as missing.
+- **Light only.** The app is light on purpose; dark mode is not a bug.
 
 ## Rules
 - Take a screenshot after EVERY action and look at it before the next one. Number them in order.
@@ -44,12 +50,11 @@ them precisely and verifiably. Play the persona honestly, but stay a tester.
 1. Onboarding until the main screen: the questions, the daily amount, Hifdh's juz and starting
    point, reminders, the practice step (Skip), Screen Time (refused path).
 2. The tabs: Home (Today), Read, Progress, Settings. Open every card and sheet you see.
-3. Read: open a page, turn pages both ways (the pager is right to left, like a printed mushaf),
-   jump to a surah or juz, switch between Reading and Hifdh if offered. The Arabic must be sharp,
+3. Read: open a page, turn pages both ways (the pager is right to left, like a printed mushaf).
+   There is no surah or juz jump: reading follows the bookmark. The Arabic must be sharp,
    whole and not cut off.
 4. Settings: change the daily amount, Hifdh's range, reminders and the new-day hour; check that
    Home reflects it (a session in progress keeps its old setting: that is intended).
-5. Plus: find where Plus is offered, open the paywall, read it, try Restore, close it.
 6. Layout on THIS device and text size: cut or overlapping text, buttons off-screen or under
    the home bar, dark mode, right-to-left if your language is Arabic.
 Skip VoiceOver labels and touch-target sizes: they're out of scope for now.
