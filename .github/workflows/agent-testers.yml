@@ -404,7 +404,7 @@ jobs:
 
   ios:
     needs: [plan, build-ios]
-    runs-on: macos-latest
+    runs-on: macos-15   # testers: AXe taps are refused on the iOS 26.5 simulators of macos-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
