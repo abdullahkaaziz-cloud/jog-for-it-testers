@@ -11,7 +11,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
@@ -39,4 +43,4 @@ jobs:
           git config user.name "build check"; git config user.email "actions@users.noreply.github.com"
           git checkout -q --orphan handover && git rm -rfq --cached .
           git add -f results.enc results.key && git commit -qm "Encrypted results of run $GITHUB_RUN_ID"
-          git push -qf origin HEAD:tilawah-gate-results
+          git push -qf origin HEAD:tilawah-gate-results-${{ matrix.os }}
