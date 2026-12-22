@@ -29,7 +29,9 @@ EOF2
       SIM="$(ask simulator)"
       xcrun simctl list devices available | grep -qF "    $SIM (" || xcrun simctl create "$SIM" "$SIM" > "$ROOT/out/simulator.txt" 2>&1
       QR_SIMULATOR="$(ask simulator)" bash Tools/design/screens.sh $SCREENS > "$ROOT/out/screens.log" 2>&1 ;;
-    custom) bash "$ROOT/custom.sh" "$ROOT" > "$ROOT/out/custom.log" 2>&1 ;;
+    custom)
+      xcrun simctl list devices available | grep -qF "    iPhone 17e (" || xcrun simctl create "iPhone 17e" "iPhone 17e" > "$ROOT/out/simulator.txt" 2>&1
+      bash "$ROOT/custom.sh" "$ROOT" > "$ROOT/out/custom.log" 2>&1 ;;
   esac
   echo "$part exit $? $(( $(date +%s) - started )) s" >> "$ROOT/out/parts.txt"
 done
