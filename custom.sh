@@ -7,20 +7,11 @@ udid() { xcrun simctl list devices available | grep -F "    $1 (" | head -n 1 | 
 U=$(udid "iPhone 17e"); xcrun simctl boot "$U" 2>/dev/null; xcrun simctl bootstatus "$U" -b > /dev/null
 xcrun simctl status_bar "$U" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
 shoot() { xcrun simctl launch --terminate-running-process "$U" $B "${@:3}" > /dev/null; sleep $(($2 + EXTRA)); xcrun simctl io "$U" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
-shoot warm 5 -designScreen components
-for s in today:usual today:done reader:choice reader:free reader:ayah reader:opened reader:completed complete:usual shield:saved shield:ayah onboarding:blocking-minutes; do
-  n=${s%%:*} t=${s#*:}; w=4; case $n in onboarding | complete | shield) w=8 ;; esac
-  shoot "$n-$t" $w -designScreen $n -designState $t
+shoot warm 20 -designScreen reader -designState choice
+for s in reader:ayah reader:free reader:opened reader:choice; do
+  n=${s%%:*} t=${s#*:}; shoot "$n-$t" 20 -designScreen $n -designState $t
 done
-for l in ar ur fr tr id ms; do
-  for s in today:done reader:choice reader:free reader:opened onboarding:blocking-minutes; do
-    n=${s%%:*} t=${s#*:}; w=4; case $n in onboarding) w=8 ;; esac
-    shoot "$l-$n-$t" $w -designScreen $n -designState $t -AppleLanguages "($l)" -AppleLocale $l
-  done
-done
-xcrun simctl ui "$U" content_size accessibility-extra-extra-extra-large; shoot warm 5 -designScreen components
-for s in today:done reader:choice reader:free reader:opened onboarding:blocking-minutes; do
-  n=${s%%:*} t=${s#*:}; w=4; case $n in onboarding) w=8 ;; esac
-  shoot "$n-$t-largest" $w -designScreen $n -designState $t
-done
+for s in reader:ayah; do for l in ar tr; do shoot "$l-reader-ayah" 20 -designScreen reader -designState ayah -AppleLanguages "($l)" -AppleLocale $l; done; done
+# The app itself, first run done, on the Read page and Home.
+shoot live-read 20 -designOpen read
 rm -f $OUT/warm.png; xcrun simctl shutdown "$U"
