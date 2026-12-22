@@ -1,0 +1,42 @@
+# Builds one app and runs its own checks on a Mac: no testers, no model, nothing published. The repo is public, so nothing
+# readable is printed: every log and picture is encrypted to gate_public.pem before it is pushed to a branch of its own.
+name: Build check
+on:
+  push:
+    branches: [tilawah-gate]
+permissions:
+  contents: write
+concurrency:
+  group: tilawah-gate
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - id: ask
+        run: |
+          echo "ref=$(python3 -c 'import json;print(json.load(open("gate.json"))["ref"])')" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: abdullahkaaziz-cloud/quranfirst
+          ref: ${{ steps.ask.outputs.ref }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: src
+          persist-credentials: false
+      - name: Latest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: Run
+        run: bash gate.sh > /dev/null 2>&1
+      - name: Encrypt and hand over
+        if: always()
+        run: |
+          mkdir -p out && tar czf results.tgz -C out .
+          KEY=$(openssl rand -hex 32); echo "::add-mask::$KEY"
+          printf '%s\n' "$KEY" | openssl enc -aes-256-cbc -pbkdf2 -salt -in results.tgz -out results.enc -pass stdin
+          printf '%s' "$KEY" | openssl pkeyutl -encrypt -pubin -inkey gate_public.pem -pkeyopt rsa_padding_mode:oaep -out results.key
+          git config user.name "build check"; git config user.email "actions@users.noreply.github.com"
+          git checkout -q --orphan handover && git rm -rfq --cached .
+          git add -f results.enc results.key && git commit -qm "Encrypted results of run $GITHUB_RUN_ID"
+          git push -qf origin HEAD:tilawah-gate-results

@@ -1,0 +1,28 @@
+#!/bin/bash
+# Runs what gate.json asks for, each part's log in out/, and carries on after a failure so every part is reported.
+cd "$(dirname "$0")"; ROOT=$PWD; mkdir -p out
+ask() { python3 -c 'import json,sys;v=json.load(open("gate.json")).get(sys.argv[1],"");print(v if isinstance(v,str) else " ".join(v))' "$1"; }
+SCREENS=$(ask screens); PARTS=$(ask parts)
+open() { :; }; export -f open
+cd src || exit 1
+xcodebuild -version > "$ROOT/out/xcode.txt" 2>&1
+for part in $PARTS; do
+  started=$(date +%s)
+  case $part in
+    checks) bash Tools/tilawa/fetch.sh --no-full > /dev/null 2>&1; bash Tools/conductor/checks.sh > "$ROOT/out/checks.log" 2>&1 ;;
+    gate) bash setup-blocking.command > "$ROOT/out/gate.log" 2>&1 ;;
+    sync) python3 Tools/strings/catalog.py sync .build-check > "$ROOT/out/sync.log" 2>&1; git diff -- Resources > "$ROOT/out/sync.diff" ;;
+    format) xcrun swift-format format -i -r Sources Extensions > "$ROOT/out/format.log" 2>&1; git diff > "$ROOT/out/format.diff" ;;
+    screens) QR_SIMULATOR="$(ask simulator)" bash Tools/design/screens.sh $SCREENS > "$ROOT/out/screens.log" 2>&1 ;;
+    custom) bash "$ROOT/custom.sh" "$ROOT" > "$ROOT/out/custom.log" 2>&1 ;;
+  esac
+  echo "$part exit $? $(( $(date +%s) - started )) s" >> "$ROOT/out/parts.txt"
+done
+[ -f build-check.log ] && grep -E "error:|warning:.*Sources|BUILD" build-check.log | sort -u | head -200 > "$ROOT/out/build-errors.txt"
+[ -f .build-sim/build.log ] && grep -E "error:|BUILD" .build-sim/build.log | sort -u | head -200 > "$ROOT/out/sim-errors.txt"
+if ls .build-screens/*.png > /dev/null 2>&1; then
+  mkdir -p "$ROOT/out/screens"
+  for f in .build-screens/*.png; do sips -Z 1300 -s format jpeg -s formatOptions 80 "$f" --out "$ROOT/out/screens/$(basename "${f%.png}").jpg" > /dev/null 2>&1; done
+fi
+cat "$ROOT/out/parts.txt"
+! grep -qv "exit 0" "$ROOT/out/parts.txt"
