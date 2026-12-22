@@ -2,7 +2,8 @@
 # Runs what gate.json asks for, each part's log in out/, and carries on after a failure so every part is reported.
 cd "$(dirname "$0")"; ROOT=$PWD; mkdir -p out
 ask() { python3 -c 'import json,sys;v=json.load(open("gate.json")).get(sys.argv[1],"");print(v if isinstance(v,str) else " ".join(v))' "$1"; }
-SCREENS=$(ask screens); PARTS=$(ask parts)
+SCREENS=$(ask screens)
+PARTS=$(python3 -c 'import json,os;v=json.load(open("gate.json"))["parts"];print(" ".join(v[os.environ["WHICH"]] if isinstance(v,dict) else v))')
 open() { :; }; export -f open
 cd src || exit 1
 xcodebuild -version > "$ROOT/out/xcode.txt" 2>&1
@@ -23,7 +24,11 @@ EOF2
       bash setup-blocking.command > "$ROOT/out/gate.log" 2>&1 ;;
     sync) python3 Tools/strings/catalog.py sync .build-check > "$ROOT/out/sync.log" 2>&1; git diff -- Resources > "$ROOT/out/sync.diff" ;;
     format) xcrun swift-format format -i -r Sources Extensions > "$ROOT/out/format.log" 2>&1; git diff > "$ROOT/out/format.diff" ;;
-    screens) QR_SIMULATOR="$(ask simulator)" bash Tools/design/screens.sh $SCREENS > "$ROOT/out/screens.log" 2>&1 ;;
+    screens)
+      bash Tools/tilawa/fetch.sh --no-full > /dev/null 2>&1
+      SIM="$(ask simulator)"
+      xcrun simctl list devices available | grep -qF "    $SIM (" || xcrun simctl create "$SIM" "$SIM" > "$ROOT/out/simulator.txt" 2>&1
+      QR_SIMULATOR="$(ask simulator)" bash Tools/design/screens.sh $SCREENS > "$ROOT/out/screens.log" 2>&1 ;;
     custom) bash "$ROOT/custom.sh" "$ROOT" > "$ROOT/out/custom.log" 2>&1 ;;
   esac
   echo "$part exit $? $(( $(date +%s) - started )) s" >> "$ROOT/out/parts.txt"
