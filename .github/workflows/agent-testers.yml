@@ -403,6 +403,7 @@ jobs:
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
 
   ios:
+    if: false   # this branch only builds the app and runs its own tests: no tester starts from it
     needs: [plan, build-ios]
     runs-on: macos-15   # testers: AXe taps are refused on the iOS 26.5 simulators of macos-latest
     timeout-minutes: 120
