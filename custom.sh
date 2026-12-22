@@ -26,4 +26,10 @@ done
 draw id-reader-opened -designScreen reader -designState opened -AppleLanguages "(id)" -AppleLocale id
 draw ar-reader-opened -designScreen reader -designState opened -AppleLanguages "(ar)" -AppleLocale ar
 draw reader-opened-4 -designScreen reader -designState opened
+# The same screens as an iPhone set to the UK shows them: the week from Monday.
+for s in today:usual today:done complete:usual onboarding:blocking-minutes; do
+  n=${s%%:*} t=${s#*:}
+  xcrun simctl launch --terminate-running-process "$U" $B -designScreen "$n" -designState "$t" -AppleLocale en_GB > /dev/null
+  sleep 25; xcrun simctl io "$U" screenshot "$OUT/gb-$n-$t.png" > /dev/null 2>&1
+done
 rm -f $OUT/warm.png $OUT/reader-choice-[23].png $OUT/reader-completed-[23].png; xcrun simctl shutdown "$U"
