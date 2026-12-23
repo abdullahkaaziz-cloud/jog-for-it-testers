@@ -18,18 +18,10 @@ draw() { # the picture's name, then the launch arguments
 }
 echo "$(uname -m) $(sysctl -n hw.ncpu) cores" >> "$ROOT/out/draw.txt"
 draw warm -designScreen reader -designState choice
-for i in 1 2 3; do
-  draw "reader-choice-$i" -designScreen reader -designState choice
-  draw "reader-opened-$i" -designScreen reader -designState opened
-  draw "reader-completed-$i" -designScreen reader -designState completed
+for s in saved open ayah; do draw "shield-$s" -designScreen shield -designState $s; done
+for l in ar fr id ms tr ur; do
+  draw "$l-shield-open" -designScreen shield -designState open -AppleLanguages "($l)" -AppleLocale $l
+  draw "$l-shield-saved" -designScreen shield -designState saved -AppleLanguages "($l)" -AppleLocale $l
 done
-draw id-reader-opened -designScreen reader -designState opened -AppleLanguages "(id)" -AppleLocale id
-draw ar-reader-opened -designScreen reader -designState opened -AppleLanguages "(ar)" -AppleLocale ar
-draw reader-opened-4 -designScreen reader -designState opened
-# The same screens as an iPhone set to the UK shows them: the week from Monday.
-for s in today:usual today:done complete:usual onboarding:blocking-minutes; do
-  n=${s%%:*} t=${s#*:}
-  xcrun simctl launch --terminate-running-process "$U" $B -designScreen "$n" -designState "$t" -AppleLocale en_GB > /dev/null
-  sleep 25; xcrun simctl io "$U" screenshot "$OUT/gb-$n-$t.png" > /dev/null 2>&1
-done
-rm -f $OUT/warm.png $OUT/reader-choice-[23].png $OUT/reader-completed-[23].png; xcrun simctl shutdown "$U"
+draw reader-opened -designScreen reader -designState opened
+rm -f $OUT/warm.png; xcrun simctl shutdown "$U"
