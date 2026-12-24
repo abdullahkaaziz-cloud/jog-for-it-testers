@@ -97,10 +97,16 @@ final class LiveAudio: @unchecked Sendable {
         seen = r.ledger.place; note("short surahs: listening \(r.listening), \(name(short.start)) to \(name(short.target - 1))"); check(short.start == at("103:1") && short.target == at("109:1"), "103 to 108")
         for (surah, ayat) in [(103, 3), (104, 9), (105, 5), (106, 4), (107, 7), (108, 3)] {
             await play(ayah(1, of: 1)); await quiet(0.35)
-            for n in 1...ayat { await play(ayah(n, of: surah)); await quiet(n == ayat ? 0.8 : 0.35) }
+            for n in 1...ayat where (surah, n) != (107, 7) { await play(ayah(n, of: surah)); await quiet(n == ayat ? 0.8 : 0.35) }
             if surah == 105 { await shot("8-short") }
+            guard surah == 107 else { continue }
+            // Its last ayah forgotten, on into the next surah: red; said, it clears, and the next surah begins again.
+            check(reds.isEmpty, "nothing red over five surahs: \(reds)"); let forgotten = second
+            await quiet(0.5); await play(ayah(1, of: 1)); await quiet(0.35); await play(ayah(1, of: 108))
+            check(await quiet(atMost: 10) { r.correctionWord != nil }, "107:7 forgotten: red \(String(format: "%.1f", redAt - forgotten)) s after"); check(reds.first?.hasPrefix("107:7:") == true, "in that ayah: \(reds)"); await shot("8b-forgotten")
+            await quiet(0.8); await play(ayah(7, of: 107)); check(await quiet(atMost: 6) { r.correctionWord == nil }, "said: it clears"); await quiet(0.8)
         }
-        check(await quiet(atMost: 25) { r.ledger.active == nil }, "to its end: \(r.status)"); check(reds.isEmpty, "nothing red: \(reds)"); check(r.ledger.lastCompletion?.id == short.id, "its receipt"); note("memory \(Int(MemoryUse.megabytes())) MB")
+        check(await quiet(atMost: 25) { r.ledger.active == nil }, "to its end: \(r.status)"); check(reds.count == 1, "nothing else red: \(reds)"); check(r.ledger.lastCompletion?.id == short.id, "its receipt"); note("memory \(Int(MemoryUse.megabytes())) MB")
         // Read Freely from the beginning: an ayah skipped, then said; then silence.
         r.closeMoment(); reds = []; r.chooseRevision(false); await r.start(freely: true); seen = r.ledger.place; note("freely: listening \(r.listening) from \(name(r.ledger.place)), \(r.status)"); check(r.listening && r.ledger.place == at("1:1"), "from 1:1")
         for n in 1...7 { await play(ayah(n, of: 1)); await quiet(0.35) }
