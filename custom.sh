@@ -7,16 +7,16 @@ EXTRA=0; [ "$(uname -m)" = x86_64 ] && EXTRA=9
 udid() { xcrun simctl list devices available | grep -F "    $1 (" | head -n 1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'; }
 U=$(udid "iPhone 17e"); xcrun simctl boot "$U" 2>/dev/null; xcrun simctl bootstatus "$U" -b > /dev/null
 xcrun simctl status_bar "$U" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
-shoot() { xcrun simctl launch --terminate-running-process "$U" $B "${@:3}" > /dev/null; sleep $(($2 + EXTRA)); xcrun simctl io "$U" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
+shoot() { xcrun simctl launch --terminate-running-process "$U" $B "${@:3}" > /dev/null; sleep $(($2 + 3 + EXTRA)); xcrun simctl io "$U" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
 shoot warm 5 -designScreen components
 for t in hifdhStart hifdhPaused hifdhListening hifdhReread; do shoot "en-$t" 4 -designScreen reader -designState $t; done
 for l in ar ur fr tr id ms; do
-  for t in hifdhPaused hifdhListening hifdhReread; do shoot "$l-$t" 4 -designScreen reader -designState $t -AppleLanguages "($l)" -AppleLocale $l; done
+  for t in hifdhStart hifdhPaused hifdhListening hifdhReread; do shoot "$l-$t" 4 -designScreen reader -designState $t -AppleLanguages "($l)" -AppleLocale $l; done
 done
 xcrun simctl ui "$U" content_size accessibility-extra-extra-extra-large; shoot warm 5 -designScreen components
-for t in hifdhPaused hifdhListening hifdhReread; do
+for t in hifdhStart hifdhPaused hifdhListening hifdhReread; do
   shoot "largest-en-$t" 4 -designScreen reader -designState $t
-  shoot "largest-ms-$t" 4 -designScreen reader -designState $t -AppleLanguages "(ms)" -AppleLocale ms
+  for l in ar ur fr tr id ms; do shoot "largest-$l-$t" 4 -designScreen reader -designState $t -AppleLanguages "($l)" -AppleLocale $l; done
 done
 xcrun simctl ui "$U" content_size large
 # The run: recitation played in place of the microphone.
@@ -56,13 +56,13 @@ xcrun simctl io "$U" screenshot "$OUT/run-last.png" > /dev/null 2>&1
 cp "$D/rehearsal/log.txt" "$ROOT/out/run.txt"; cp "$D/khatm-reader-results.json" "$ROOT/out/run-export.json" 2>/dev/null
 xcrun simctl spawn "$U" log show --start "$START" --style compact --predicate 'process == "QuranPhoneLab" AND (messageType == error OR messageType == fault)' 2>/dev/null | tail -40 > "$ROOT/out/run-log.txt"
 # A small iPhone.
-SE=$(xcrun simctl create "small" "iPhone SE (3rd generation)" 2>&1); echo "small $SE"
+SE=$(xcrun simctl create "small" "iPhone SE (3rd generation)" 2> /dev/null | tail -n 1); echo "small $SE"
 if [ ${#SE} = 36 ]; then
   xcrun simctl shutdown "$U"; xcrun simctl boot "$SE"; xcrun simctl bootstatus "$SE" -b > /dev/null; xcrun simctl install "$SE" $APP; U=$SE
   shoot warm 6 -designScreen components
   for t in hifdhPaused hifdhListening hifdhReread; do
     shoot "small-en-$t" 4 -designScreen reader -designState $t
-    shoot "small-ms-$t" 4 -designScreen reader -designState $t -AppleLanguages "(ms)" -AppleLocale ms
+    for l in fr id ms; do shoot "small-$l-$t" 4 -designScreen reader -designState $t -AppleLanguages "($l)" -AppleLocale $l; done
   done
 fi
 rm -f $OUT/warm.png; xcrun simctl shutdown "$U"
