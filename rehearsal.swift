@@ -72,10 +72,10 @@ final class LiveAudio: @unchecked Sendable {
         func words(_ n: Int) -> Range<Int> { at("78:\(n)")..<at("78:\(n + 1)") }
         for n in 1...13 { await play(ayah(n)); await quiet(0.35) }
         // Hide ayah, part-way through 14: its words hide up to the last one read, and he carries on from there.
-        let a = ayah(14); await play(Array(a.prefix(a.count * 55 / 100))); check(await quiet(atMost: 20) { r.ledger.place > at("78:14") + 1 }, "part-way through 14")
+        let a = ayah(14); var i = 0; while i < a.count && r.ledger.place <= at("78:14") + 1 { let e = min(i + 1600, a.count); await play(Array(a[i..<e])); i = e }; check(i < a.count, "part-way through 14, \(100 * i / a.count)%, reciting on")
         let place = r.ledger.place, said = place - at("78:14"); await shot("1-before"); r.hideAyah()
         check(r.ledger.place == place && row(words(14)) == String(repeating: "#", count: words(14).count) && r.lastShowing?.ayah == 13, "hidden, his place stays: \(row(words(14)))"); await shot("2-hidden")
-        await play(Array(a.dropFirst(a.count * 50 / 100))); await quiet(0.35); await play(ayah(15)); check(await quiet(atMost: 8) { r.ledger.place >= at("78:16") }, "he carries on, to the end of 15")
+        await play(Array(a[i...])); await quiet(0.35); await play(ayah(15)); check(await quiet(atMost: 8) { r.ledger.place >= at("78:16") }, "he carries on, to the end of 15")
         check(reds.isEmpty && row(words(14)).hasPrefix(String(repeating: "#", count: said)) && row(words(14)).hasSuffix("k") && !row(words(15)).contains("#"), "what he hid stays hidden, what he says after shows: 14 \(row(words(14))), 15 \(row(words(15)))"); await shot("3-carries-on")
         // Two ayat hidden, and said again: they show as he says them.
         for n in 16...17 { await play(ayah(n)); await quiet(0.35) }; check(await quiet(atMost: 8) { r.ledger.place >= at("78:18") }, "to the end of 17")
