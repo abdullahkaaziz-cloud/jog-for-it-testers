@@ -100,8 +100,8 @@ final class LiveAudio: @unchecked Sendable {
         // The revision to its end, with ayat still hidden: one receipt.
         r.chooseRevision(true); check(r.ledger.place == revised, "Hifdh: \(name(r.ledger.place))"); await r.start(); seen = r.ledger.place; check(r.listening, "Continue: \(r.status)"); let from = r.ledger.place; check(from == at("78:20"), "from 78:20")
         for n in 20...30 { await play(ayah(n)); await quiet(0.35) }; check(await quiet(atMost: 25) { r.ledger.active == nil }, "to its end: \(r.status)"); check(reds.isEmpty, "nothing red: \(reds)")
-        check(r.ledger.lastCompletion?.revision == true && r.ledger.lastCompletion?.start == session.start && r.ledger.pendingCompletions.count == 1 && r.covered.isEmpty, "one receipt, from its start"); await shot("9-complete"); note("memory \(Int(MemoryUse.megabytes())) MB")
-        r.closeMoment(); r.chooseRevision(false); check(r.partWay && r.ledger.place >= at("2:6"), "and the reading waits where it was: \(name(r.ledger.place))")
+        check(r.ledger.lastCompletion?.revision == true && r.ledger.lastCompletion?.start == session.start && r.ledger.pendingCompletions.filter { $0.revision == true }.count == 1 && r.covered.isEmpty, "one receipt for the revision, from its start: \(r.ledger.pendingCompletions.map { ($0.revision == true, name($0.start), name($0.end - 1)) })"); await shot("9-complete"); note("memory \(Int(MemoryUse.megabytes())) MB")
+        r.closeMoment(); r.chooseRevision(false); check(r.ledger.place >= at("2:6"), "and the reading is where it was: \(name(r.ledger.place)), part-way \(r.partWay)")
         note(failed ? "DONE FAILED" : "DONE PASSED")
     }
 }

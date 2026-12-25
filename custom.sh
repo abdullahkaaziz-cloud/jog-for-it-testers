@@ -9,7 +9,7 @@ U=$(udid "iPhone 17e"); xcrun simctl boot "$U" 2>/dev/null; xcrun simctl bootsta
 xcrun simctl status_bar "$U" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState charged --batteryLevel 100
 shoot() { xcrun simctl launch --terminate-running-process "$U" $B "${@:3}" > /dev/null; sleep $(($2 + 3 + EXTRA)); xcrun simctl io "$U" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
 shoot warm 5 -designScreen components
-shoot free 5 -designScreen reader -designState free; for l in ar ur fr; do shoot free-$l 5 -designScreen reader -designState free -AppleLanguages "($l)" -AppleLocale $l; done
+shoot free 5 -designScreen reader -designState free; for l in ar ur fr; do shoot free-$l 9 -designScreen reader -designState free -AppleLanguages "($l)" -AppleLocale $l; done
 echo "run"; mkdir -p .pcm
 get() { for i in $(seq 1 $2); do f=$(printf "%03d%03d" $1 $i); curl -sf --retry 3 -m 60 -o .pcm/$f.mp3 https://raw.githubusercontent.com/semarketir/quranjson/master/source/audio/$(printf "%03d/%03d" $1 $i).mp3; afconvert -f WAVE -d LEI16@16000 -c 1 .pcm/$f.mp3 .pcm/$f.wav; done; }
 get 1 7; get 2 5; get 78 30
