@@ -193,7 +193,7 @@ jobs:
   build-ios:
     needs: plan
     if: needs.plan.outputs.ios != '[]'
-    runs-on: macos-latest
+    runs-on: macos-26-intel   # Apple-silicon Macs are often not free here; it builds the same arm64 app, a little slower
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
