@@ -21,7 +21,7 @@ cat > $APP/Info.plist <<PLIST
 PLIST
 codesign -f -s - $APP 2>/dev/null; xcrun simctl install "$U" $APP
 for l in "(ja, en)" "(en)"; do
-  xcrun simctl terminate "$U" $ID 2>/dev/null; xcrun simctl launch "$U" $ID -AppleLanguages "$l" -AppleLocale ja_JP > /dev/null 2>&1; sleep 5
+  xcrun simctl terminate "$U" $ID 2>/dev/null; xcrun simctl launch "$U" $ID -AppleLanguages "$l" -AppleLocale ja_JP > /dev/null 2>&1; sleep 9
   say typeset "$(cat "$(xcrun simctl get_app_container "$U" $ID data)/Documents/typeset.txt" 2>/dev/null || echo 'said nothing')"
 done
 exit 0
