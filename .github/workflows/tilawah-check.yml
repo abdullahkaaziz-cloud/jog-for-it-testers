@@ -31,7 +31,7 @@ jobs:
       - name: The build's own cache, by what it was built from
         id: cache
         uses: actions/cache@v4
-        with: { path: app.tgz.enc, key: "tilawah-debug-${{ steps.commit.outputs.sha }}" }
+        with: { path: app.tgz.enc, key: "tilawah-debug-intel-${{ steps.commit.outputs.sha }}" }
       - if: steps.cache.outputs.cache-hit != 'true'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: Build
@@ -41,10 +41,10 @@ jobs:
           cd src
           { bash Tools/tilawa/fetch.sh && QR_ENABLE_BLOCKING=1 python3 Tools/make_project.py; } > ../prepare.log 2>&1 || { echo "::error title=prepare::failed"; exit 1; }
           xcodebuild -project QuranPhoneLab.xcodeproj -scheme QuranPhoneLab -configuration Debug -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath .build-agent EXCLUDED_ARCHS=x86_64 build > ../build.log 2>&1
+            -destination "generic/platform=iOS Simulator" -derivedDataPath .build-agent ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO build > ../build.log 2>&1
           code=$?
           if [ $code != 0 ]; then
-            grep -aoE '[A-Za-z]+\.swift:[0-9]+:[0-9]+: error: .{0,200}' ../build.log | sort -u | head -8 | while read -r l; do echo "::error title=build::$l"; done
+            grep -aoE '([A-Za-z]+\.swift:[0-9]+:[0-9]+: error: |ld: |clang: error: |Undefined symbols).{0,200}' ../build.log | sort -u | head -8 | while read -r l; do echo "::error title=build::$l"; done
             exit 1
           fi
           APP=.build-agent/Build/Products/Debug-iphonesimulator/QuranPhoneLab.app
@@ -54,8 +54,8 @@ jobs:
         with: { name: tilawah-debug, path: app.tgz.enc, retention-days: 1 }
   check:
     needs: build
-    runs-on: macos-15
-    timeout-minutes: 45
+    runs-on: macos-15-intel   # arm64 Macs are often not free: jobs for them are dropped
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
