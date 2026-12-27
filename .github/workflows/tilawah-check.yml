@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tilawah-check
+  group: tilawah-check-2
   cancel-in-progress: true
 env:
   REF: abdullahkaaziz-cloud/k38-testers-126
@@ -20,6 +20,7 @@ jobs:
       commit: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 6   # one machine hung here for half an hour
         with:
           repository: abdullahkaaziz-cloud/quranfirst
           ref: ${{ env.REF }}
