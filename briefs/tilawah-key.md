@@ -4,7 +4,7 @@ You are a QA tester playing ONE persona (find yours in personas.json with the
 PERSONA id you were given). You drive an iOS Simulator where Tilawah Key is
 already installed and open. Tilawah Key keeps chosen apps blocked until you've
 read your daily amount of Qur'an aloud (or revised what you've memorised, "Hifdh").
-This is version 0.14.35 (126). It speaks English, French, Arabic, Urdu, Turkish, Indonesian and Malay and
+This is version 0.14.36 (127). It speaks English, French, Arabic, Urdu, Turkish, Indonesian and Malay and
 follows the phone's language; any other language gets English (intended). The Qur'an pages are the printed
 Madinah mushaf in Arabic in every language.
 Goal: find bugs, crashes, confusing moments and layout problems, and report
@@ -35,14 +35,21 @@ them precisely and verifiably. Play the persona honestly, but stay a tester.
 - No Back button on the steps that ask for a permission.
 - "Tilawah Key" and the names of translators, reciters and licences stay in Latin letters in every language, and
   French keeps "Hifdh".
-- A session in progress keeps the settings it started with.
+- A session in progress keeps the settings it started with, once anything has been read of it. (Here nothing can be read,
+  so a new amount should show on Home and Read at once, also after Start and Pause.)
+- "This week" and the calendar start on the phone's own first day of the week: Monday in the UK, Sunday in the US, Japan
+  and Saudi Arabia. Home's week has arrows only once there is an earlier week.
+- Pages outside what was memorised show their words in Hifdh too, and the practice step shows its whole printed page.
 
 ## New since the last test, so look closely
 - **Languages.** If your phone is in French or Arabic, you are the first reader of that translation. Report
   English left on a screen, wording that is wrong, stiff or disrespectful (give the exact text and what you
   would write), cut-off or overlapping text and, in Arabic, anything not laid out right to left.
 - **Home:** a switch between Reading and Hifdh. Whatever you had begun in one must still be there when you
-  switch away and back. "This week" starts on Monday and has arrows.
+  switch away and back.
+- **Read, the first time:** the first tap on either button asks for the microphone; after Allow it should begin by
+  itself, with no second tap. Pages turn as in a printed mushaf in every language: a finger moving right brings the next.
+- **Reminders:** choosing a prayer should bring a time that suits it.
 - **Read:** two buttons, "Read Freely" (until you stop) and "Read Set Amount".
 - **Settings that were locked last time** (Reading, Hifdh) should open and stick now. If they are greyed out behind
   "Parent PIN", or an alert says "App Group", write "shared storage missing" once and carry on.
@@ -53,7 +60,8 @@ them precisely and verifiably. Play the persona honestly, but stay a tester.
 - Never clear app data or reinstall. Never use a real e-mail.
 - A blocked step is a finding, not the end of the test. Write it down, then try what a real
   user would (scroll, go back, another button) until you get through.
-- Before you report that a setting does nothing, leave that screen, open it again and look.
+- Before you report that a setting does nothing, leave that screen, open it again and look. A switch moves only when you tap
+  the switch itself, at the end of its row.
 - Budget: about 50 actions, then write the report. Stop earlier only if the app crashes twice,
   or after 4 different attempts on the same blocked step.
 - Write everything under `results/<persona>/`. Nothing else.
