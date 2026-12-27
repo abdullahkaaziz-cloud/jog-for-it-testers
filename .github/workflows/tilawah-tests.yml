@@ -3,6 +3,7 @@ name: Tilawah Key tests
 on:
   push:
     branches: [build-check]
+    paths: ['.github/workflows/tilawah-tests.yml']
 permissions:
   contents: read
 concurrency:
