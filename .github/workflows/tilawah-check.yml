@@ -1,0 +1,79 @@
+# Tilawah Key's debug build tapped by a script in a simulator (check/drive.py). Only its answers are printed; the build travels
+# between the two jobs encrypted, as the testers' does.
+name: Tilawah Key check
+on:
+  push:
+    branches: [build-check]
+    paths: ['.github/workflows/tilawah-check.yml', 'check/**']
+permissions:
+  contents: read
+concurrency:
+  group: tilawah-check
+  cancel-in-progress: true
+env:
+  REF: abdullahkaaziz-cloud/k38-testers-126
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    outputs:
+      commit: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: abdullahkaaziz-cloud/quranfirst
+          ref: ${{ env.REF }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          persist-credentials: false
+          path: src
+      - id: commit
+        run: echo "sha=$(git -C src rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: The build's own cache, by what it was built from
+        id: cache
+        uses: actions/cache@v4
+        with: { path: app.tgz.enc, key: "tilawah-debug-${{ steps.commit.outputs.sha }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        env: { PASS: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
+        run: |
+          cd src
+          { bash Tools/tilawa/fetch.sh && QR_ENABLE_BLOCKING=1 python3 Tools/make_project.py; } > ../prepare.log 2>&1 || { echo "::error title=prepare::failed"; exit 1; }
+          xcodebuild -project QuranPhoneLab.xcodeproj -scheme QuranPhoneLab -configuration Debug -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath .build-agent EXCLUDED_ARCHS=x86_64 build > ../build.log 2>&1
+          code=$?
+          if [ $code != 0 ]; then
+            grep -aoE '[A-Za-z]+\.swift:[0-9]+:[0-9]+: error: .{0,200}' ../build.log | sort -u | head -8 | while read -r l; do echo "::error title=build::$l"; done
+            exit 1
+          fi
+          APP=.build-agent/Build/Products/Debug-iphonesimulator/QuranPhoneLab.app
+          otool -X -s __TEXT __entitlements $APP/QuranPhoneLab | grep -q . || echo "::notice title=build::no entitlements: no shared storage"
+          tar czf - -C "$(dirname $APP)" QuranPhoneLab.app | openssl enc -aes-256-cbc -pbkdf2 -pass env:PASS -out ../app.tgz.enc
+      - uses: actions/upload-artifact@v4
+        with: { name: tilawah-debug, path: app.tgz.enc, retention-days: 1 }
+  check:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: tilawah-debug }
+      - name: Tools
+        env: { PASS: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PASS -in app.tgz.enc | tar xzf - && rm app.tgz.enc
+          curl -fsSL --retry 3 -o axe.tgz https://github.com/cameroncooke/AXe/releases/download/v2.2.0/AXe-macOS-homebrew-v2.2.0.tar.gz
+          echo "66a8696752fe14266a111a231510ac233ce113ba39585aecf945b1e93ee899c1  axe.tgz" | shasum -a 256 -c --quiet -
+          mkdir -p axe && tar xzf axe.tgz -C axe; AXE=$PWD/$(find axe -maxdepth 2 -type f -name axe | head -1)
+          codesign --force --sign - --timestamp=none "$(dirname "$AXE")"/Frameworks/FBControlCore.framework "$(dirname "$AXE")"/Frameworks/FBSimulatorControl.framework "$AXE"
+          echo "AXE=$AXE" >> "$GITHUB_ENV"; echo "APP=$PWD/QuranPhoneLab.app" >> "$GITHUB_ENV"
+          python3 -m pip install -q --break-system-packages pillow
+          U=$(xcrun simctl list devices available | grep -E "^    iPhone 1[67] \(" | head -n 1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; echo "UDID=$U" >> "$GITHUB_ENV"
+          echo "::notice title=check::${{ needs.build.outputs.commit }} on $(xcrun simctl list devices booted | grep -B1 Booted | tr -s ' ' | sed -E 's/\([0-9A-F-]{36}\)//' | tr '\n' ' ')"
+      - name: Check
+        run: python3 check/drive.py
