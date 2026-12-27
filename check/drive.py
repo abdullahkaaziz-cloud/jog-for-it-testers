@@ -113,11 +113,15 @@ def running():
 def crash(since):
     """The newest crash report of the app since then: why it stopped and the functions it was in."""
     import glob
-    for _ in range(12):
+    for _ in range(20):
         files = [f for f in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/QuranPhoneLab*.ips")) if os.path.getmtime(f) > since]
         if files: break
         time.sleep(3)
-    if not files: return "no crash report"
+    if not files:
+        r = run("xcrun", "simctl", "spawn", UDID, "log", "show", "--last", "4m", "--style", "compact", "--predicate",
+                'process == "QuranPhoneLab" AND (eventMessage CONTAINS "RPC timeout" OR eventMessage CONTAINS[c] "terminating app" OR eventMessage CONTAINS "Fatal error")', timeout=240)
+        lines = [l for l in r.stdout.splitlines() if "QuranPhoneLab" in l]
+        return "no crash report; its log: " + (" // ".join(l[-220:] for l in lines[-3:]) or "nothing")
     text = open(max(files, key=os.path.getmtime), errors="replace").read()
     try: body = json.loads(text[text.index("\n") + 1:])
     except ValueError: return "a report that cannot be read"
@@ -143,11 +147,26 @@ def scenario(f):
 
 
 def first_tap(button):
-    fresh(); since = time.time(); launch("-designOpen", "read")
-    tap(button); began = time.time(); asked = allow(); n = wait(r"^(Stop|Pause)", 12); alive = running()
-    check(f"the first tap on {button[1:]} starts", bool(asked and n), f"iOS asked: {asked}; then {n['label'] if n else 'nothing'} after {time.time() - began:.0f} s; running: {alive}; {'' if n else words()[:160]}")
-    if n: time.sleep(3); tap(r"^(Stop|Pause)"); time.sleep(3); alive = running(); check("still running after listening", alive)
-    if not alive: say("why it stopped", crash(since))
+    """On a new install. The simulator's audio service times out at times on these machines and takes the app with it: again then."""
+    for go in range(1, 5):
+        fresh(); since = time.time(); launch("-designOpen", "read")
+        tap(button, 25); began = time.time(); asked = allow(); n = wait(r"^(Stop|Pause)", 12); alive = running()
+        why = "" if alive else crash(since)
+        if n or "_ReportRPCTimeout" not in why: break
+        say(f"go {go}", "the simulator's audio service timed out")
+    check(f"the first tap on {button[1:]} starts", bool(asked and n), f"iOS asked: {asked}; then {n['label'] if n else 'nothing'} after {time.time() - began:.0f} s; running: {alive}; {why} {'' if n else words()[:160]}")
+    if n: time.sleep(3); tap(r"^(Stop|Pause)"); time.sleep(3); check("still running after listening", running())
+
+
+def audio():
+    """Is it the simulator? The same start on a new install, asked and answered, and with the microphone allowed before the app opens."""
+    for how in ("asked", "allowed before", "asked", "allowed before", "asked", "allowed before"):
+        fresh(); since = time.time()
+        if how != "asked": run("xcrun", "simctl", "privacy", UDID, "grant", "microphone", ID)
+        launch("-designOpen", "read"); tap(r"^Read Set Amount", 25); asked = allow() if how == "asked" else None; n = wait(r"^Pause", 12); alive = running()
+        why = "" if alive else crash(since)
+        cause = "audio service timed out" if ("_ReportRPCTimeout" in why or "RPC timeout" in why) else why[:600]
+        say(how, f"{'listening' if n else 'not listening'}, {'running' if alive else 'gone: ' + cause}")
 
 
 def microphone_freely(): first_tap(r"^Read Freely")
@@ -189,7 +208,7 @@ def reminders():
     say("reminders on", f"iOS asked: {asked}; {words()[:300]}")
     tap(r"^When"); time.sleep(1); tap(r"After Maghrib"); time.sleep(2)
     said = words(); check("reminders: a time for Maghrib", bool(re.search(r"7:00.?PM", said)), said[:400])
-    launch("-designOpen", "settings"); said = words(); check("Settings says the same", bool(re.search(r"After Maghrib · 7:00.?PM", said)), said[:300])
+    launch("-designOpen", "settings", pause=12); said = words(); check("Settings says the same", bool(re.search(r"After Maghrib · 7:00.?PM", said)), said[:300])
 
 
 def blocking():
@@ -205,7 +224,7 @@ def blocking():
 
 
 def arabic():
-    launch("-designOpen", "progress", lang="ar", region="ar_SA"); n = ui(); said = words(n)
+    launch("-designOpen", "progress", lang="ar", region="ar_SA"); wait("^ديسمبر", 30); n = ui(); said = words(n)
     check("arabic: khatm 0%", "الختمة ١: ٠٪" in said and "·" not in said, said[:200])
     title, last, weeks = find("^ديسمبر", n), find("٢٧ ديسمبر", n) or find("٢٦ ديسمبر", n), find("^الأسابيع", n)
     above = [k for k in n if title and k["y"] + k["h"] <= title["y"] + 1 and k["h"] < 60 and k["w"] > 40]
