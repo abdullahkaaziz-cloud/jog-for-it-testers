@@ -4,7 +4,7 @@ Each answer is a GitHub notice: words of the app's own screens, never its source
 import json, os, re, subprocess, sys, time, traceback
 UDID, APP, AXE = os.environ["UDID"], os.environ["APP"], os.environ["AXE"]
 ID = "com.abdullahaziz.QuranPhoneLab"
-failed = []
+failed, said = [], []
 
 
 def run(*args, timeout=90):
@@ -12,7 +12,13 @@ def run(*args, timeout=90):
 
 
 def say(title, text):
-    print(f"::notice title={title}::{text[:900]}".replace("\n", " / "), flush=True)
+    """Kept for the scenario's one notice: GitHub keeps ten a step."""
+    said.append(f"{title}: {text[:700]}".replace("\n", " / "))
+
+
+def tell(title):
+    text = " ¦ ".join(said).replace("%", "%25"); said.clear()
+    print(f"::notice title={title}::{text[:3800]}", flush=True)
 
 
 def flat(node, out):
@@ -35,8 +41,9 @@ def ui():
     return []
 
 
+STATUS = re.compile(r"^(Tilawah Key|\d+:\d\d( [AP]M)?|Cellular|No signal|SSID.*|\d+% battery power|Not charging|(Vertical|Horizontal) scroll bar.*|\d+%)$")
 def words(nodes=None):
-    return " | ".join(dict.fromkeys(t for n in (nodes or ui()) for t in (n["label"], n["value"]) if t))
+    return " | ".join(dict.fromkeys(t for n in (nodes or ui()) for t in (n["label"], n["value"]) if t and not STATUS.match(t)))
 
 
 def find(pattern, nodes=None, kind=None):
@@ -68,24 +75,13 @@ def tap(pattern, seconds=10, right=False, kind=None):
 
 
 def allow(seconds=8):
-    """The lowest, right-most button of iOS's question, by its blue letters."""
-    from PIL import Image
-    end = time.time() + seconds
-    while time.time() < end:
-        run("xcrun", "simctl", "io", UDID, "screenshot", "/tmp/shot.png")
-        im = Image.open("/tmp/shot.png").convert("RGB"); w, h = im.size
-        small = im.resize((w // 3, h // 3))
-        blue = [(x, y) for y in range(small.height // 4, small.height * 3 // 4) for x in range(small.width)
-                if (lambda p: p[2] > 200 and p[0] < 110 and 80 < p[1] < 190)(small.getpixel((x, y)))]
-        if len(blue) > 60:
-            low = max(y for _, y in blue)
-            line = sorted(x for x, y in blue if y > low - 12)
-            gap = max(range(1, len(line)), key=lambda i: line[i] - line[i - 1])
-            if line[gap] - line[gap - 1] > 40: line = line[gap:]
-            scale = 3 * wpt() / w
-            tap_at(sum(line) / len(line) * scale, (low - 4) * scale)
-            return True
-        time.sleep(0.5)
+    """Allow on iOS's own question, which the tool sees as it sees the app; True once the question is gone."""
+    n = wait(r"^Allow$", seconds)
+    if not n: return False
+    tap_at(n["x"] + n["w"] / 2, n["y"] + n["h"] / 2)
+    for _ in range(20):
+        if not find(r"^Don.t Allow$"): return True
+        time.sleep(0.2)
     return False
 
 
@@ -122,13 +118,13 @@ def check(name, ok, detail=""):
 def scenario(f):
     try: f()
     except Exception as e:  # noqa: BLE001
-        failed.append(f.__name__); say("STOPPED " + f.__name__, f"{type(e).__name__}: {e} @ {traceback.extract_tb(e.__traceback__)[-1].lineno} :: {words()[:500]}")
+        failed.append(f.__name__); say("STOPPED", f"{type(e).__name__}: {e} @ {traceback.extract_tb(e.__traceback__)[-1].lineno} :: {words()[:500]}")
+    tell(f.__name__)
 
 
 def microphone():
     fresh(); launch("-designOpen", "read")
-    tap(r"^Read Freely"); asked = allow()
-    began = time.time(); n = wait(r"^(Stop|Pause)", 12)
+    tap(r"^Read Freely"); began = time.time(); asked = allow(); n = wait(r"^(Stop|Pause)", 12)
     check("microphone: the first tap starts", bool(asked and n), f"iOS asked: {asked}; then {n['label'] if n else 'nothing'} after {time.time() - began:.1f} s; {words()[:200] if not n else ''}")
     if n: time.sleep(2); tap(r"^(Stop|Pause)"); time.sleep(2)
     check("still running after listening", running())
@@ -205,4 +201,5 @@ def french():
 if __name__ == "__main__":
     wanted = sys.argv[1:] or ["microphone", "amount", "hifdh_amount", "reminders", "blocking", "arabic", "french"]
     for name in wanted: scenario(globals()[name])
-    say("RESULT", "all passed" if not failed else f"{len(failed)} not: " + ", ".join(failed)); sys.exit(1 if failed else 0)
+    say("RESULT", "all passed" if not failed else f"{len(failed)} not: " + ", ".join(failed)); tell("result")
+    sys.exit(1 if failed else 0)
