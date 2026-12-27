@@ -1,0 +1,28 @@
+# Small questions about Tilawah Key put to a simulator: which way its pages turn, with candidate fixes. Prints only the answers.
+name: Tilawah Key look
+on:
+  push:
+    branches: [build-check]
+    paths: ['.github/workflows/tilawah-look.yml', 'look/**']
+permissions:
+  contents: read
+concurrency:
+  group: tilawah-look
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: kit}
+      - uses: actions/checkout@v4
+        with:
+          repository: abdullahkaaziz-cloud/quranfirst
+          ref: abdullahkaaziz-cloud/k38-testers-126
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          persist-credentials: false
+          path: src
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: Ask
+        run: cd src && bash ../kit/look/ask.sh
