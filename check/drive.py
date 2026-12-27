@@ -110,6 +110,26 @@ def running():
     return ID in run("xcrun", "simctl", "spawn", UDID, "launchctl", "list").stdout
 
 
+def crash(since):
+    """The newest crash report of the app since then: why it stopped and the functions it was in."""
+    import glob
+    for _ in range(12):
+        files = [f for f in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/QuranPhoneLab*.ips")) if os.path.getmtime(f) > since]
+        if files: break
+        time.sleep(3)
+    if not files: return "no crash report"
+    text = open(max(files, key=os.path.getmtime), errors="replace").read()
+    try: body = json.loads(text[text.index("\n") + 1:])
+    except ValueError: return "a report that cannot be read"
+    images = body.get("usedImages", [])
+    def names(frames): return " < ".join(f"{(images[f['imageIndex']].get('name') or '?')[:16]}:{f.get('symbol', '?')[:70]}" for f in frames[:14])
+    e, t = body.get("exception", {}), body.get("termination", {})
+    asi = " ".join(x for v in (body.get("asi") or {}).values() for x in v)
+    threads, at = body.get("threads", []), body.get("faultingThread", 0)
+    last = body.get("lastExceptionBacktrace")
+    return f"{e.get('type')} {e.get('signal')} {t.get('indicator', '')} | {asi[:500]} | {names(last) if last else names(threads[at]['frames']) if threads else ''}"
+
+
 def check(name, ok, detail=""):
     if not ok: failed.append(name)
     say(("PASS " if ok else "FAIL ") + name, detail or "-")
@@ -122,12 +142,16 @@ def scenario(f):
     tell(f.__name__)
 
 
-def microphone():
-    fresh(); launch("-designOpen", "read")
-    tap(r"^Read Freely"); began = time.time(); asked = allow(); n = wait(r"^(Stop|Pause)", 12)
-    check("microphone: the first tap starts", bool(asked and n), f"iOS asked: {asked}; then {n['label'] if n else 'nothing'} after {time.time() - began:.1f} s; {words()[:200] if not n else ''}")
-    if n: time.sleep(2); tap(r"^(Stop|Pause)"); time.sleep(2)
-    check("still running after listening", running())
+def first_tap(button):
+    fresh(); since = time.time(); launch("-designOpen", "read")
+    tap(button); began = time.time(); asked = allow(); n = wait(r"^(Stop|Pause)", 12); alive = running()
+    check(f"the first tap on {button[1:]} starts", bool(asked and n), f"iOS asked: {asked}; then {n['label'] if n else 'nothing'} after {time.time() - began:.0f} s; running: {alive}; {'' if n else words()[:160]}")
+    if n: time.sleep(3); tap(r"^(Stop|Pause)"); time.sleep(3); alive = running(); check("still running after listening", alive)
+    if not alive: say("why it stopped", crash(since))
+
+
+def microphone_freely(): first_tap(r"^Read Freely")
+def microphone_set(): first_tap(r"^Read Set Amount")
 
 
 def amount():
@@ -157,7 +181,11 @@ def hifdh_amount():
 
 
 def reminders():
-    launch("-designOpen", "reminders"); tap(r"^Daily reminder", right=True); asked = allow(6); time.sleep(2)
+    launch("-designOpen", "reminders"); n = wait(r"^Daily reminder", 15); x, y = n["x"] + n["w"], n["y"] + n["h"] / 2
+    for how in ((x - 60, x - 12), (x - 45, x - 2)):
+        run(AXE, "swipe", "--start-x", str(int(how[0])), "--start-y", str(int(y)), "--end-x", str(int(how[1])), "--end-y", str(int(y)), "--duration", "0.4", "--udid", UDID); time.sleep(2)
+        if find(r"^(Don.t Allow|When)"): break
+    say("switch", f"{n['kind']} {n['x']:.0f},{n['y']:.0f} {n['w']:.0f}x{n['h']:.0f}"); asked = allow(6); time.sleep(2)
     say("reminders on", f"iOS asked: {asked}; {words()[:300]}")
     tap(r"^When"); time.sleep(1); tap(r"After Maghrib"); time.sleep(2)
     said = words(); check("reminders: a time for Maghrib", bool(re.search(r"7:00.?PM", said)), said[:400])
@@ -185,9 +213,10 @@ def arabic():
         top = title["y"] - max((k["y"] + k["h"] for k in above), default=0); foot = weeks["y"] - (last["y"] + last["h"])
         check("arabic: the calendar whole", top > 34 and foot > 34, f"{top:.0f} pt above the month's name, {foot:.0f} pt below the last week")
     else: check("arabic: the calendar whole", False, f"title {bool(title)} last {bool(last)} weeks {bool(weeks)}: {said[:400]}")
-    launch("-designOpen", "read", lang="ar", region="ar_SA"); before = words()
+    launch("-designOpen", "read", lang="ar", region="ar_SA", pause=12); before = words()
     run(AXE, "swipe", "--start-x", "70", "--start-y", "420", "--end-x", str(int(wpt()) - 60), "--end-y", "420", "--duration", "0.5", "--udid", UDID); time.sleep(2); after = words()
-    check("arabic: a finger moving right brings the next page", "صفحة ٢" in after, f"before: {before[:90]} // after: {after[:120]}")
+    page = lambda t: int(m.group(1)) if (m := re.search(r"صفحة (\d+)", t)) else 0
+    check("arabic: a finger moving right brings the next page", page(before) > 0 and page(after) == page(before) + 1, f"page {page(before)}, then {page(after)}")
     launch(lang="ar", region="ar_SA"); say("arabic home", words()[:300])
 
 
@@ -195,11 +224,11 @@ def french():
     launch("-designOpen", "reading", lang="fr", region="fr_FR"); n = ui(); one, custom = find("^1 page", n, "Button") or find("^1 page", n), find("^Personnalisé", n)
     check("french: Personnalisé over two columns", bool(one and custom and custom["w"] > 1.9 * one["w"]), f"1 page {one and one['w']:.0f} pt, Personnalisé {custom and custom['w']:.0f} pt" if one and custom else words(n)[:300])
     launch("-designOpen", "settings", lang="fr", region="fr_FR"); said = words(); check("french: 24-hour times", bool(re.search(r"\b\d\d:\d\d\b", said)) or "Désactivé" in said, said[:300])
-    launch("-designOpen", "progress", lang="fr", region="fr_FR"); said = words(); check("french: Décembre", "Décembre" in said, said[:260])
+    launch("-designOpen", "progress", lang="fr", region="fr_FR"); wait("(?i)décembre", 25); said = words(); check("french: Décembre", "Décembre" in said, said[:260])
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or ["microphone", "amount", "hifdh_amount", "reminders", "blocking", "arabic", "french"]
+    wanted = sys.argv[1:] or ["microphone_freely", "microphone_set", "amount", "hifdh_amount", "reminders", "blocking", "arabic", "french"]
     for name in wanted: scenario(globals()[name])
     say("RESULT", "all passed" if not failed else f"{len(failed)} not: " + ", ".join(failed)); tell("result")
     sys.exit(1 if failed else 0)

@@ -50,13 +50,17 @@ jobs:
           fi
           APP=.build-agent/Build/Products/Debug-iphonesimulator/QuranPhoneLab.app
           otool -X -s __TEXT __entitlements $APP/QuranPhoneLab | grep -q . || echo "::notice title=build::no entitlements: no shared storage"
-          W=$(grep -aoE '(Sources|Extensions)/[A-Za-z/]+\.swift:[0-9]+:[0-9]+: warning: .{0,160}' ../build.log | sort -u); echo "::notice title=warnings::$(echo -n "$W" | grep -c .) $(echo "$W" | head -5 | tr '\n' ' ')"
+          W=$(grep -aoE '(Sources|Extensions)/[A-Za-z/]+\.swift:[0-9]+:[0-9]+: warning: ' ../build.log | sort -u); echo "::notice title=warnings::$(echo -n "$W" | grep -c .) $(echo "$W" | sed 's/: warning: //' | tr '\n' ' ')"
           tar czf - -C "$(dirname $APP)" QuranPhoneLab.app | openssl enc -aes-256-cbc -pbkdf2 -pass env:PASS -out ../app.tgz.enc
       - uses: actions/upload-artifact@v4
         with: { name: tilawah-debug, path: app.tgz.enc, retention-days: 1 }
   check:
     needs: build
-    runs-on: macos-15-intel   # arm64 Macs are often not free: jobs for them are dropped
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-26-intel]   # iOS 18 and iOS 26; arm64 Macs are often not free: jobs for them are dropped
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
