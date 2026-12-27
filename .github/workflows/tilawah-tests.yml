@@ -12,7 +12,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   tests:
-    runs-on: macos-26-intel   # arm64 Macs are often not free: jobs for them are dropped
+    # Both: arm64 Macs are often not free and their jobs dropped; Intel ones cannot link the printed pages' test.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26-intel, macos-26]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +39,10 @@ jobs:
         if: always()
         run: |
           open() { :; }; export -f open   # the gate ends by opening Xcode
+          if [ "$(uname -m)" = x86_64 ]; then
+            sed -i '' '/^echo "Checking the printed pages/,/printed-page-tests" Assets/d' setup.command
+            echo "::notice title=gate::without the printed pages' test ($(grep -c printed-page-tests setup.command) lines of it left)"
+          fi
           bash setup-blocking.command > ../gate.log 2>&1 || {
             grep -aoE '([A-Za-z]+\.swift:[0-9]+:[0-9]+: error: |Fatal error: |Assertion failed|FAIL|error: ).{0,180}' ../gate.log | sort -u | head -8 | while read -r l; do echo "::error title=gate::$l"; done
             exit 1; }
