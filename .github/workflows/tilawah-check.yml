@@ -11,7 +11,7 @@ concurrency:
   group: tilawah-check-2
   cancel-in-progress: true
 env:
-  REF: abdullahkaaziz-cloud/k39-sim-check   # K39 and a recitation in place of the microphone
+  REF: abdullahkaaziz-cloud/k39-sim-check-2   # K39 and a recitation in place of the microphone
 jobs:
   build:
     runs-on: macos-26-intel
