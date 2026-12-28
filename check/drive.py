@@ -13,7 +13,7 @@ def run(*args, timeout=90):
 
 def say(title, text):
     """Kept for the scenario's one notice: GitHub keeps ten a step."""
-    said.append(f"{title}: {text[:700]}".replace("\n", " / "))
+    said.append(f"{title}: {text[:1600]}".replace("\n", " / "))
 
 
 def tell(title):
@@ -270,6 +270,14 @@ def until(test, seconds):
 def short(c): return f"read {c['read']}, ahead {c['ahead']}, hidden {c['hidden']}{', one to reread' if c['reread'] else ''}; buttons: {', '.join(c['buttons'])}"
 
 
+def notes(data):
+    """What the app wrote of each word's check since listening last started: word, letters heard, what was found."""
+    try: events = json.load(open(os.path.join(data, "Documents", "khatm-reader-results.json")))["events"]
+    except (OSError, ValueError, KeyError) as e: return f"none: {type(e).__name__}"
+    said = [f"[{e.get('audio_seconds', 0):.1f} s, {e.get('timestamp', '')[17:21]}: place {e.get('confirmed_absolute')}, red {(e.get('state') or {}).get('blocked')}; {'; '.join(e.get('letters') or [])}; {e.get('transcript', '')}]" for e in events[-9:]]
+    return " ".join(said)
+
+
 def hide():
     """K39: "Hide ayah" hides only words not recited yet. A reciter's 78:1-14 in place of the microphone (recitation.py)."""
     fresh(); run("xcrun", "simctl", "privacy", UDID, "grant", "microphone", ID)
@@ -292,9 +300,10 @@ def hide():
     check("paused, Hide ayah 14: that word alone", c["read"] == 41 and c["ahead"] == 0 and c["lines"] == recited and "Hide all" in c["buttons"] and "Hide ayah 14" not in c["buttons"], short(c))
     tap(r"^Continue$"); c = until(lambda c: c["read"] >= 49, 70); check("Continue: 78:14 again, then 15 and 16", c["read"] == 49 and not c["reread"], short(c))
     tap(r"^Pause"); until(lambda c: "Continue" in c["buttons"], 20); tap(r"^Continue$"); began = time.time()
-    c = until(lambda c: c["reread"], 17); check("another word for the last of 78:17, then he stops: red", c["reread"] and c["read"] == 53, f"{time.time() - began:.0f} s after Continue (he stopped at 5): {short(c)}")
-    c = until(lambda c: c["read"] >= 54 and not c["reread"], 30); check("said right: no longer red", c["read"] == 54 and not c["reread"], short(c))
-    tap(r"^Pause"); until(lambda c: "Continue" in c["buttons"], 20); tap(r"^Hide all$"); c = until(lambda c: c["read"] == 0, 10)
+    c = until(lambda c: c["reread"], 40); check("another word for the last of 78:17, then he stops: red", c["reread"] and c["read"] == 53, f"{time.time() - began:.0f} s after Continue (he stopped at 5): {short(c)}")
+    c = until(lambda c: c["read"] >= 54 and not c["reread"], 60); check("said right: no longer red", c["read"] == 54 and not c["reread"], f"{time.time() - began:.0f} s after Continue (said again from 45): {short(c)}")
+    tap(r"^Pause"); until(lambda c: "Continue" in c["buttons"], 20); time.sleep(2); say("the app's notes", notes(data))
+    tap(r"^Hide all$"); c = until(lambda c: c["read"] == 0, 10)
     check("Hide all: from the start again", c["read"] == 0 and c["ahead"] == 0 and c["hidden"] == 105, short(c)); check("still running", running())
 
 

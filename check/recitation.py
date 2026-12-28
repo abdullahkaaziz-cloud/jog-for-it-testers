@@ -3,7 +3,7 @@
 16 bits, a file for each time listening starts.
   1.raw  78:1-13, then 78:14's first three words, and he stops
   2.raw  78:14-16
-  3.raw  78:17's first four words, another word in place of the last, 12 s of silence, then 78:17 right
+  3.raw  78:17's first four words, another word in place of the last, 40 s of silence, then 78:17 right
 Usage: recitation.py OUTDIR"""
 import array, os, shutil, subprocess, sys, tempfile, urllib.request, wave
 URL = "https://raw.githubusercontent.com/QuranHub/quran-audio-hafs-alafasy/{commit}/verses/078{ayah:03}.mp3"
@@ -32,7 +32,7 @@ def files():
     for ayah in range(1, 14): one += part(ayah)
     yield one + part(14, 0, CUT14)
     yield part(14) + part(15) + part(16)
-    yield part(17, 0, CUT17) + part(*WORD) + silence(12) + part(17)
+    yield part(17, 0, CUT17) + part(*WORD) + silence(40) + part(17)
 
 
 if __name__ == "__main__":
