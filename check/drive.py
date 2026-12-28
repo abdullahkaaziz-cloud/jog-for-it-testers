@@ -278,6 +278,14 @@ def notes(data):
     return " ".join(said)
 
 
+def told(data):
+    """What the recogniser told the app in the third part (a public recitation): places, doubts and sounds."""
+    try: lines = open(os.path.join(data, "Documents", "mic", "told.txt")).read().split("\n")
+    except OSError as e: return f"none: {e}"
+    third = max((i for i, l in enumerate(lines) if l.startswith("LISTEN 3")), default=0)
+    return " | ".join(lines[third:third + 34])
+
+
 def hide():
     """K39: "Hide ayah" hides only words not recited yet. A reciter's 78:1-14 in place of the microphone (recitation.py)."""
     fresh(); run("xcrun", "simctl", "privacy", UDID, "grant", "microphone", ID)
@@ -303,6 +311,7 @@ def hide():
     c = until(lambda c: c["reread"], 40); check("another word for the last of 78:17, then he stops: red", c["reread"] and c["read"] == 53, f"{time.time() - began:.0f} s after Continue (he stopped at 5): {short(c)}")
     c = until(lambda c: c["read"] >= 54 and not c["reread"], 60); check("said right: no longer red", c["read"] == 54 and not c["reread"], f"{time.time() - began:.0f} s after Continue (said again from 45): {short(c)}")
     tap(r"^Pause"); until(lambda c: "Continue" in c["buttons"], 20); time.sleep(2); say("the app's notes", notes(data))
+    say("told", told(data))
     tap(r"^Hide all$"); c = until(lambda c: c["read"] == 0, 10)
     check("Hide all: from the start again", c["read"] == 0 and c["ahead"] == 0 and c["hidden"] == 105, short(c)); check("still running", running())
 
