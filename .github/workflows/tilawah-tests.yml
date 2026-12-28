@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: abdullahkaaziz-cloud/quranfirst
-          ref: abdullahkaaziz-cloud/k38-testers-126   # 0.14.36 (127)
+          ref: abdullahkaaziz-cloud/k39-hide-unread   # 0.14.37 (128)
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           persist-credentials: false
       - name: Latest Xcode
