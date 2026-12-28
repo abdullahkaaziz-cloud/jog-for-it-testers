@@ -246,6 +246,58 @@ def french():
     launch("-designOpen", "progress", lang="fr", region="fr_FR"); wait("(?i)décembre", 25); said = words(); check("french: Décembre", "Décembre" in said, said[:260])
 
 
+def page_says():
+    """The page's own count (what VoiceOver reads): words read, shown ahead, hidden, whether one is to be reread, and its lines."""
+    nodes = ui(); n = find(r"^Mu.ḥaf page 582", nodes) or find(r"page 582 = ", nodes)
+    if not n: return None
+    v = n["value"]; m = re.search(r"(\d+) of (\d+) words read", v); h = re.search(r"(\d+) words? hidden", v)
+    read, total = (int(m.group(1)), int(m.group(2))) if m else (0, 105)
+    hidden = int(h.group(1)) if h else 0
+    lines = [k["label"] for k in nodes if k["y"] > n["y"] - 5 and -5 <= k["x"] < wpt() and (k["label"] == "Hidden line" or re.search(r"[\u0600-\u06ff]{2}", k["label"]))]
+    buttons = [k["label"] for k in nodes if re.match(r"(Hide|Show|Pause|Continue|Start)", k["label"])]
+    return dict(read=read, ahead=total - read - hidden, hidden=hidden, reread="reread" in v, lines=lines, buttons=list(dict.fromkeys(buttons)), says=v)
+
+
+def until(test, seconds):
+    end, last = time.time() + seconds, None
+    while time.time() < end:
+        last = page_says() or last
+        if last and test(last): return last
+        time.sleep(0.5)
+    return last or dict(read=-1, ahead=-1, hidden=-1, reread=False, lines=[], buttons=[], says=words()[:300])
+
+
+def short(c): return f"read {c['read']}, ahead {c['ahead']}, hidden {c['hidden']}{', one to reread' if c['reread'] else ''}; buttons: {', '.join(c['buttons'])}"
+
+
+def hide():
+    """K39: "Hide ayah" hides only words not recited yet. A reciter's 78:1-14 in place of the microphone (recitation.py)."""
+    fresh(); run("xcrun", "simctl", "privacy", UDID, "grant", "microphone", ID)
+    data = run("xcrun", "simctl", "get_app_container", UDID, ID, "data").stdout.strip()
+    r = run(sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "recitation.py"), os.path.join(data, "Documents", "mic"), timeout=240)
+    if r.returncode: raise RuntimeError("recitation: " + r.stderr[-200:])
+    launch("-designHifdh", "30", "-designOpen", "read", "-designMicrophone", "mic"); say("at the start", short(until(lambda c: True, 20)))
+    tap(r"^Start( session)?$", 20); began = time.time()
+    c = until(lambda c: c["read"] >= 41, 150); say("he stops inside 78:14", f"{time.time() - began:.0f} s after Start, the recitation 69.7 s: {short(c)}")
+    check("what he recited shows, up to the stop", c["read"] == 41 and c["ahead"] == 0, short(c)); recited = c["lines"]
+    check("nothing to hide yet: no button", not any(b.startswith("Hide ayah") for b in c["buttons"]), short(c))
+    for _ in range(4): tap(r"^Show next word"); time.sleep(0.6)
+    c = until(lambda c: c["ahead"] >= 4, 10); check("Show next word, four times", c["read"] == 41 and c["ahead"] == 4 and "Hide ayah 15" in c["buttons"], short(c))
+    tap(r"^Hide ayah 15$"); c = until(lambda c: c["ahead"] <= 2, 10); check("Hide ayah 15: its two words go, what he recited stays", c["read"] == 41 and c["ahead"] == 2 and "Hide ayah 14" in c["buttons"], short(c))
+    tap(r"^Hide ayah 14$"); c = until(lambda c: c["ahead"] <= 0, 10)
+    check("Hide ayah 14: only the two he has not recited", c["read"] == 41 and c["ahead"] == 0 and c["lines"] == recited and not any(b.startswith("Hide ayah") for b in c["buttons"]), short(c) + f"; the lines as before: {c['lines'] == recited}")
+    tap(r"^Show next word"); time.sleep(1); tap(r"^Pause"); c = until(lambda c: "Continue" in c["buttons"], 20)
+    check("paused, a word shown ahead", c["read"] == 41 and c["ahead"] == 1 and "Hide ayah 14" in c["buttons"] and "Hide all" in c["buttons"], short(c))
+    tap(r"^Hide ayah 14$"); c = until(lambda c: c["ahead"] <= 0, 10)
+    check("paused, Hide ayah 14: that word alone", c["read"] == 41 and c["ahead"] == 0 and c["lines"] == recited and "Hide all" in c["buttons"] and "Hide ayah 14" not in c["buttons"], short(c))
+    tap(r"^Continue$"); c = until(lambda c: c["read"] >= 49, 70); check("Continue: 78:14 again, then 15 and 16", c["read"] == 49 and not c["reread"], short(c))
+    tap(r"^Pause"); until(lambda c: "Continue" in c["buttons"], 20); tap(r"^Continue$"); began = time.time()
+    c = until(lambda c: c["reread"], 17); check("another word for the last of 78:17, then he stops: red", c["reread"] and c["read"] == 53, f"{time.time() - began:.0f} s after Continue (he stopped at 5): {short(c)}")
+    c = until(lambda c: c["read"] >= 54 and not c["reread"], 30); check("said right: no longer red", c["read"] == 54 and not c["reread"], short(c))
+    tap(r"^Pause"); until(lambda c: "Continue" in c["buttons"], 20); tap(r"^Hide all$"); c = until(lambda c: c["read"] == 0, 10)
+    check("Hide all: from the start again", c["read"] == 0 and c["ahead"] == 0 and c["hidden"] == 105, short(c)); check("still running", running())
+
+
 if __name__ == "__main__":
     wanted = sys.argv[1:] or ["microphone_freely", "microphone_set", "amount", "hifdh_amount", "reminders", "blocking", "arabic", "french"]
     for name in wanted: scenario(globals()[name])

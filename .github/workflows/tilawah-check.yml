@@ -11,7 +11,7 @@ concurrency:
   group: tilawah-check-2
   cancel-in-progress: true
 env:
-  REF: abdullahkaaziz-cloud/k38-testers-126
+  REF: abdullahkaaziz-cloud/k39-sim-check   # K39 and a recitation in place of the microphone
 jobs:
   build:
     runs-on: macos-26-intel
@@ -82,4 +82,4 @@ jobs:
           xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; echo "UDID=$U" >> "$GITHUB_ENV"
           echo "::notice title=check::${{ needs.build.outputs.commit }} on $(xcrun simctl list devices booted | grep -B1 Booted | tr -s ' ' | sed -E 's/\([0-9A-F-]{36}\)//' | tr '\n' ' ')"
       - name: Check
-        run: python3 check/drive.py audio microphone_freely microphone_set arabic
+        run: python3 check/drive.py hide
