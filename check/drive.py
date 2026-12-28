@@ -94,14 +94,14 @@ def wpt():
 
 def fresh():
     run("xcrun", "simctl", "terminate", UDID, ID); run("xcrun", "simctl", "uninstall", UDID, ID)
-    r = run("xcrun", "simctl", "install", UDID, APP)
+    r = run("xcrun", "simctl", "install", UDID, APP, timeout=600)   # a slow machine took over 90 s
     if r.returncode: raise RuntimeError("install: " + r.stderr[:200])
     run("xcrun", "simctl", "privacy", UDID, "reset", "all", ID)
 
 
 def launch(*args, lang="en", region="en_US", pause=6):
     run("xcrun", "simctl", "terminate", UDID, ID); time.sleep(1)
-    r = run("xcrun", "simctl", "launch", UDID, ID, *args, "-AppleLanguages", f"({lang})", "-AppleLocale", region)
+    r = run("xcrun", "simctl", "launch", UDID, ID, *args, "-AppleLanguages", f"({lang})", "-AppleLocale", region, timeout=300)
     if r.returncode: raise RuntimeError("launch: " + r.stderr[:200])
     time.sleep(pause)
 
