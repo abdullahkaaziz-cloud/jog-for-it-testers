@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: abdullahkaaziz-cloud/quranfirst
-          ref: abdullahkaaziz-cloud/k39-hide-unread   # 0.14.37 (128), the corrected letter check
+          ref: abdullahkaaziz-cloud/k39-hide-unread   # 0.14.37 (128), with a test for each part of the rule
           token: ${{ secrets.SOURCE_REPO_TOKEN }}
           persist-credentials: false
       - name: Latest Xcode
